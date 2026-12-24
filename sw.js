@@ -1,4 +1,4 @@
-const CACHE = "chrono-kjv-v1";
+const CACHE = "chrono-kjv-v2";
 const FILES = ["./", "index.html", "manifest.json", "icon.png"];
 
 self.addEventListener("install", function(event) {
