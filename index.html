@@ -91,10 +91,23 @@
             color: #6b5e4a;
             margin-bottom: 20px;
         }
+
+        select {
+            font-size: 1.1rem;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid #e6dccb;
+            background: white;
+            color: #2d2416;
+        }
     </style>
 </head>
 <body>
     <h1>Chronological KJV</h1>
+    <select id="planSelect">
+        <option value="year">One year</option>
+        <option value="chapter">At my own pace</option>
+    </select>
     <div class="progress-bar-wrap">
         <div class="progress-bar" id="progressBar"></div>
     </div>
@@ -110,7 +123,7 @@
         <button id="prevBtn">Prev</button>
         <button id="nextBtn">Next</button>
     <script>
-        const PLAN = [
+        const YEAR_PLAN = [
             "Genesis 1-3",
             "Genesis 4-7",
             "Genesis 8-11",
@@ -170,7 +183,7 @@
             "Numbers 7",
             "Numbers 8-10",
             "Numbers 11-13",
-            "Numbers 14-15; Psalm 90-91",
+            "Numbers 14-15; Psalms 90-91",
             "Numbers 16-17",
             "Numbers 18-20",
             "Numbers 21-22",
@@ -226,7 +239,7 @@
             "Psalms 89; 96; 100-101; 105; 132",
             "2 Samuel 8-9; 1 Chronicles 18; Psalms 44; 60",
             "Psalms 6-10; 25; 29; 33; 36; 39",
-            "2 Samuel 10; 1 Chronicles 19; Psalm 20-21; 50; 53; 75",
+            "2 Samuel 10; 1 Chronicles 19; Psalms 20-21; 50; 53; 75",
             "Psalms 14; 16; 19; 65-67; 69-70; 140-141",
             "2 Samuel 11-12; 1 Chronicles 20",
             "Psalms 32; 51; 86; 120-125; 128-130; 133",
@@ -478,18 +491,61 @@
             "Revelation 19-22"
         ];
 
+        function makeChapterPlan() {
+            const chapters = [];
+            for (const day of YEAR_PLAN) {
+                let book = "";
+                for (const part of day.split("; ")) {
+                    const space = part.lastIndexOf(" ");
+                    const numbers = part.slice(space + 1);
+                    if (isNaN(numbers[0])) {
+                        chapters.push(part);
+                        continue;
+                    }
+                    if (space !== -1) {
+                        book = part.slice(0, space).replace("Psalms", "Psalm");
+                    }
+                    const range = numbers.split("-").map(Number);
+                    const first = range[0];
+                    const last = range[range.length - 1];
+                    for (let chapter = first; chapter <= last; chapter++) {
+                        chapters.push(book + " " + chapter);
+                    }
+                }
+            }
+            return chapters;
+        }
+
+        const PLANS = {
+            year: YEAR_PLAN,
+            chapter: makeChapterPlan()
+        };
+
+        let planName = "year";
+        let PLAN = PLANS[planName];
+
+        function storageKey() {
+            if (planName === "year") {
+                return "chronoKJV";
+            }
+            return "chronoKJV-" + planName;
+        }
+
         let currentDay = 1;
         let completed = new Set();
 
         function saveProgress() {
-            localStorage.setItem("chronoKJV", JSON.stringify({
+            localStorage.setItem(storageKey(), JSON.stringify({
                 currentDay: currentDay,
                 completed: [...completed]
             }));
         }
 
         function loadProgress() {
-            const saved = localStorage.getItem("chronoKJV");
+            PLAN = PLANS[planName];
+            currentDay = 1;
+            completed = new Set();
+            const saved = localStorage.getItem(storageKey());
             if (saved) {
                 const data = JSON.parse(saved);
                 currentDay = data.currentDay || 1;
@@ -498,7 +554,11 @@
         }
 
         function updateUI() {
-            document.getElementById("dayDisplay").textContent = "Day " + currentDay + " of " + PLAN.length;
+            let unit = "Day";
+            if (planName === "chapter") {
+                unit = "Chapter";
+            }
+            document.getElementById("dayDisplay").textContent = unit + " " + currentDay + " of " + PLAN.length;
             document.getElementById("refsDisplay").textContent = PLAN[currentDay - 1];
             document.getElementById("completeCheck").checked = completed.has(currentDay);
             document.getElementById("nextBtn").disabled = !completed.has(currentDay) || currentDay === PLAN.length;
@@ -506,7 +566,7 @@
 
             const percent = (completed.size / PLAN.length) * 100;
             document.getElementById("progressBar").style.width = percent + "%";
-            document.getElementById("progressText").textContent = completed.size + " of " + PLAN.length + " days completed";
+            document.getElementById("progressText").textContent = completed.size + " of " + PLAN.length + " " + unit.toLowerCase() + "s completed";
         }
 
         document.getElementById("completeCheck").addEventListener("change", function() {
@@ -535,6 +595,15 @@
             }
         });
 
+        document.getElementById("planSelect").addEventListener("change", function() {
+            planName = this.value;
+            localStorage.setItem("chronoKJV-plan", planName);
+            loadProgress();
+            updateUI();
+        });
+
+        planName = localStorage.getItem("chronoKJV-plan") || "year";
+        document.getElementById("planSelect").value = planName;
         loadProgress();
         updateUI();
 
